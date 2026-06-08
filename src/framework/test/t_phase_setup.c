@@ -297,23 +297,28 @@ t_setup_descriptor_pool(void)
 
     VkDescriptorPoolSize pool_sizes[NUM_DESCRIPTOR_TYPES] = { 0 };
 
-    bool is_default = true;
+    /* Zero-sized pool entries are not allowed, only add the descriptor
+     * types the test asked for.
+     */
+    uint32_t pool_size_count = 0;
     for (uint32_t i = 0; i < NUM_DESCRIPTOR_TYPES; i++) {
-        pool_sizes[i].type = i;
         uint32_t num = t->def->descriptor_count[i];
         if (num) {
-            pool_sizes[i].descriptorCount = num;
-            is_default = false;
+            pool_sizes[pool_size_count].type = i;
+            pool_sizes[pool_size_count].descriptorCount = num;
+            pool_size_count++;
         }
     }
 
     /* Tests that don't define the descriptor_count array expect a
      * pool with 5 descriptors of each type
      */
-    if (is_default) {
+    if (pool_size_count == 0) {
         for (uint32_t i = 0; i < NUM_DESCRIPTOR_TYPES; i++) {
+            pool_sizes[i].type = i;
             pool_sizes[i].descriptorCount = 5;
         }
+        pool_size_count = NUM_DESCRIPTOR_TYPES;
     }
 
     /* Tests that don't define descriptor_sets expect a pool with
@@ -327,7 +332,7 @@ t_setup_descriptor_pool(void)
         .pNext = NULL,
         .flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT,
         .maxSets = max_sets,
-        .poolSizeCount = ARRAY_LENGTH(pool_sizes),
+        .poolSizeCount = pool_size_count,
         .pPoolSizes = pool_sizes
     };
 
