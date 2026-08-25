@@ -366,7 +366,7 @@ static VkBool32 debug_cb(VkDebugReportFlagsEXT flags,
 
     /* We don't want to spam the logs in case both debug and info bit set. */
     if (flags & VK_DEBUG_REPORT_DEBUG_BIT_EXT &&
-       !flags & VK_DEBUG_REPORT_INFORMATION_BIT_EXT)
+        !(flags & VK_DEBUG_REPORT_INFORMATION_BIT_EXT))
         logd("object %"PRIu64" type 0x%x location %zu code %u layer \"%s\" msg %s",
              object, objectType, location, messageCode, pLayerPrefix, pMessage);
 
