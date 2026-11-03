@@ -371,8 +371,6 @@ void run_simple_compute_pipeline(VkShaderModule cs,
         t_assert(result == VK_SUCCESS);
         memcpy(opts->storage, storage_ptr, opts->storage_size);
         vkUnmapMemory(t_device, storage_mem);
-
-        vkFreeMemory(t_device, storage_mem, NULL);
     }
 }
 
@@ -758,11 +756,5 @@ run_simple_mesh_pipeline(VkShaderModule mesh,
         t_assert(result == VK_SUCCESS);
         memcpy(opts.storage, storage_ptr, opts.storage_size);
         vkUnmapMemory(t_device, storage_mem);
-
-        vkFreeMemory(t_device, storage_mem, NULL);
-    }
-
-    if (has_uniform) {
-        vkFreeMemory(t_device, uniform_mem, NULL);
     }
 }

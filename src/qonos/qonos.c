@@ -134,7 +134,11 @@ __qoAllocMemoryCanFail(VkDevice dev, const VkMemoryAllocateInfo *info,
 {
     t_assert(info->memoryTypeIndex != QO_MEMORY_TYPE_INDEX_INVALID);
 
-    return vkAllocateMemory(dev, info, NULL, memory);
+    VkResult result = vkAllocateMemory(dev, info, NULL, memory);
+    if (result == VK_SUCCESS)
+        t_cleanup_push_vk_device_memory(dev, *memory);
+
+    return result;
 }
 
 VkDeviceMemory
@@ -145,7 +149,6 @@ __qoAllocMemory(VkDevice dev, const VkMemoryAllocateInfo *info)
 
     t_assert(result == VK_SUCCESS);
     t_assert(memory != VK_NULL_HANDLE);
-    t_cleanup_push_vk_device_memory(dev, memory);
 
     return memory;
 }
@@ -215,7 +218,12 @@ __qoAllocMemoryFromRequirements(VkDevice dev,
 {
     VkDeviceMemory memory = {0};
 
-    __qoAllocMemoryFromRequirementsCanFail(dev, mem_reqs, info, &memory);
+    VkResult result =
+        __qoAllocMemoryFromRequirementsCanFail(dev, mem_reqs, info, &memory);
+
+    t_assert(result == VK_SUCCESS);
+    t_assert(memory != VK_NULL_HANDLE);
+
     return memory;
 }
 
