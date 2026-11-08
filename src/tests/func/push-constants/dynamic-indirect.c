@@ -130,7 +130,10 @@ test(void)
     };
     const unsigned vertices_offset = 0;
 
-    const unsigned indices_offset = sizeof(vertices);
+    const unsigned alignment =
+        t_physical_dev_props->limits.minUniformBufferOffsetAlignment;
+    const unsigned indices_offset =
+        (sizeof(vertices) + alignment - 1) & ~(alignment - 1);
 
     const float colors[12] = {
         0.0, 0.0, 0.0, 1.0,
@@ -138,7 +141,7 @@ test(void)
         1.0, 1.0, 0.0, 1.0,
     };
 
-    const unsigned buffer_size = sizeof(vertices) + sizeof(indices);
+    const unsigned buffer_size = indices_offset + sizeof(indices);
 
     VkBuffer buffer = qoCreateBuffer(t_device, .size = buffer_size,
         .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT |
@@ -262,4 +265,7 @@ test_define {
     },
     .start = test,
     .image_filename = "32x32-smile.ref.png",
+    .features = {
+        .scalarBlockLayout = true,
+    },
 };
