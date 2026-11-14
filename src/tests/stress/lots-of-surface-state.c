@@ -41,10 +41,31 @@ align_u32(uint32_t v, uint32_t a)
 }
 
 static void
+require_dynamic_buffer_limits(uint32_t uniform_count, uint32_t storage_count)
+{
+    VkPhysicalDeviceMaintenance7PropertiesKHR limits = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_7_PROPERTIES_KHR,
+    };
+    VkPhysicalDeviceProperties2 props = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
+        .pNext = &limits,
+    };
+    vkGetPhysicalDeviceProperties2(t_physical_dev, &props);
+
+    if (limits.maxDescriptorSetTotalUniformBuffersDynamic < uniform_count ||
+        limits.maxDescriptorSetTotalStorageBuffersDynamic < storage_count ||
+        limits.maxDescriptorSetTotalBuffersDynamic < uniform_count + storage_count)
+        t_skipf("insufficient dynamic buffer descriptors");
+}
+
+static void
 test_lots_of_surface_state(VkShaderModule vs, VkShaderModule fs,
                            VkShaderStageFlagBits ubo_stage,
                            bool use_dynamic_offsets)
 {
+    if (use_dynamic_offsets)
+        require_dynamic_buffer_limits(12, 0);
+
     //  Create the descriptor set layout.
     VkDescriptorSetLayout set_layout = qoCreateDescriptorSetLayout(t_device,
             .bindingCount = 1,
@@ -348,6 +369,10 @@ test_lots_of_surface_state_vs_dynamic(void)
 
 test_define {
     .name = "stress.lots-of-surface-state.vs.dynamic",
+    .features = {
+        .maintenance7 = true,
+    },
+    .api_version = VK_API_VERSION_1_1,
     .start = test_lots_of_surface_state_vs_dynamic,
     .image_filename = "32x32-green.ref.png",
 };
@@ -401,6 +426,10 @@ test_lots_of_surface_state_fs_dynamic(void)
 
 test_define {
     .name = "stress.lots-of-surface-state.fs.dynamic",
+    .features = {
+        .maintenance7 = true,
+    },
+    .api_version = VK_API_VERSION_1_1,
     .start = test_lots_of_surface_state_fs_dynamic,
     .image_filename = "32x32-green.ref.png",
 };
@@ -420,6 +449,9 @@ test_define {
 static void
 test_lots_of_surface_state_cs(bool use_dynamic_offsets)
 {
+    if (use_dynamic_offsets)
+        require_dynamic_buffer_limits(12, 1);
+
     // The compute shader takes 12 UBOs and one SSBO.
     VkShaderModule cs = qoCreateShaderModuleGLSL(t_device, COMPUTE,
         layout(local_size_x = 1) in;
@@ -743,6 +775,10 @@ test_lots_of_surface_state_cs_dynamic(void)
 
 test_define {
     .name = "stress.lots-of-surface-state.cs.dynamic",
+    .features = {
+        .maintenance7 = true,
+    },
+    .api_version = VK_API_VERSION_1_1,
     .start = test_lots_of_surface_state_cs_dynamic,
     .no_image = true,
 };
