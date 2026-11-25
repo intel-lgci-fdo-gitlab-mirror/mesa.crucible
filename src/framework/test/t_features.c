@@ -124,6 +124,16 @@ t_setup_required_features(VkDeviceCreateInfo *device_info,
         exclude_extension(device_info, "VK_EXT_buffer_device_address");
     else if (ext_bda)
         exclude_extension(device_info, "VK_KHR_buffer_device_address");
+    else {
+        // Prefer KHR when neither variant was requested.
+        for (uint32_t i = 0; i < device_info->enabledExtensionCount; i++) {
+            if (strcmp(device_info->ppEnabledExtensionNames[i],
+                       "VK_KHR_buffer_device_address") == 0) {
+                exclude_extension(device_info, "VK_EXT_buffer_device_address");
+                break;
+            }
+        }
+    }
 
     const struct cru_feature_context context = {
         .api_version = MIN(api_version, t->vk.physical_dev_props.apiVersion),
