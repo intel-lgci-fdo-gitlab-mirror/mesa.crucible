@@ -106,7 +106,8 @@ test_large_copy(void)
 
     VkCommandBuffer cmd_buffer = qoAllocateCommandBuffer(t_device, t_cmd_pool);
     qoBeginCommandBuffer(cmd_buffer);
-    vkCmdPipelineBarrier(cmd_buffer, 0, VK_PIPELINE_STAGE_TRANSFER_BIT, 0,
+    vkCmdPipelineBarrier(cmd_buffer, VK_PIPELINE_STAGE_HOST_BIT,
+                         VK_PIPELINE_STAGE_TRANSFER_BIT, 0,
                          0, NULL, 2,
         (VkBufferMemoryBarrier[]) {
             {
@@ -147,8 +148,8 @@ test_large_copy(void)
         vkCmdWriteTimestamp(cmd_buffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                             query, 0);
 
-        vkCmdPipelineBarrier(cmd_buffer, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                             0, 0, 0, NULL, 1,
+        vkCmdPipelineBarrier(cmd_buffer, VK_PIPELINE_STAGE_HOST_BIT,
+                             VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 1,
             &(VkBufferMemoryBarrier) {
                 .sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,
                 .srcAccessMask = VK_ACCESS_HOST_READ_BIT,
@@ -170,7 +171,7 @@ test_large_copy(void)
         }
 
         vkCmdPipelineBarrier(cmd_buffer, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                             0, 0, 0, NULL, 1,
+                             VK_PIPELINE_STAGE_HOST_BIT, 0, 0, NULL, 1,
             &(VkBufferMemoryBarrier) {
                 .sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,
                 .srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
