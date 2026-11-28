@@ -156,6 +156,10 @@ test(void)
 
 test_define {
     .name = "bug.104809",
+    .api_version = VK_API_VERSION_1_1,
+    .features = {
+        .maintenance9 = true,
+    },
     .start = test,
     .image_filename = "32x32-green.ref.png",
 };
