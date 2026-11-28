@@ -129,6 +129,10 @@ test(void)
             },
             .pColorBlendState = &(VkPipelineColorBlendStateCreateInfo) {
                 .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+                .attachmentCount = 1,
+                .pAttachments = &(VkPipelineColorBlendAttachmentState) {
+                    QO_PIPELINE_COLOR_BLEND_ATTACHMENT_STATE_DEFAULTS,
+                },
             },
             .pDynamicState = &(VkPipelineDynamicStateCreateInfo) {
                 .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
