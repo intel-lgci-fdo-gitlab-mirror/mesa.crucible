@@ -202,7 +202,7 @@ test_lots_of_surface_state(VkShaderModule vs, VkShaderModule fs,
     const VkDescriptorPoolCreateInfo create_info = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
         .pNext = NULL,
-        .flags = 0,
+        .flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT,
         .maxSets = 1024,
         .poolSizeCount = 2,
         .pPoolSizes = pool_sizes
@@ -536,12 +536,12 @@ test_lots_of_surface_state_cs(bool use_dynamic_offsets)
     }
 
     const uint32_t ssbo_stride = align_u32(2 * sizeof(float),
-        t_physical_dev_props->limits.minUniformBufferOffsetAlignment);
+        t_physical_dev_props->limits.minStorageBufferOffsetAlignment);
     size_t ssbo_size = 1024 * ssbo_stride;
 
     VkBuffer ssbo =
         qoCreateBuffer(t_device, .size = ssbo_size,
-                       .usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
+                       .usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
 
     VkDeviceMemory ssbo_mem = qoAllocBufferMemory(t_device, ssbo,
         .properties = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
@@ -568,7 +568,7 @@ test_lots_of_surface_state_cs(bool use_dynamic_offsets)
     const VkDescriptorPoolCreateInfo create_info = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
         .pNext = NULL,
-        .flags = 0,
+        .flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT,
         .maxSets = 1024,
         .poolSizeCount = 4,
         .pPoolSizes = (const VkDescriptorPoolSize[]) {
