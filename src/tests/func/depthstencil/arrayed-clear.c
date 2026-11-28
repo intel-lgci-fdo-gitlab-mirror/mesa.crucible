@@ -60,9 +60,9 @@ test(void)
 		    .srcSubpass = 0,
 		    .dstSubpass = VK_SUBPASS_EXTERNAL,
 		    .srcStageMask = VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT,
-		    .dstStageMask = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+		    .dstStageMask = VK_PIPELINE_STAGE_VERTEX_SHADER_BIT,
 		    .srcAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
-		    .dstAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT,
+		    .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
 	    });
 
     // Create the arrayed image that will be cleared
