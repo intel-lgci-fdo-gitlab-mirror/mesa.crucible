@@ -228,7 +228,7 @@ t_setup_framebuffer(void)
         t->vk.depthstencil_image_view = qoCreateImageView(t->vk.device,
             QO_IMAGE_VIEW_CREATE_INFO_DEFAULTS,
             .image = t->vk.ds_image,
-            .format = t->def->depthstencil_format,
+            .format = format,
             .subresourceRange = {
                 .aspectMask = aspect,
                 .baseMipLevel = 0,
@@ -252,9 +252,11 @@ t_setup_framebuffer(void)
                 },
                 {
                     QO_ATTACHMENT_DESCRIPTION_DEFAULTS,
-                    .format = t->def->depthstencil_format,
+                    .format = format,
                     .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
                     .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+                    .stencilLoadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+                    .stencilStoreOp = VK_ATTACHMENT_STORE_OP_STORE,
                     .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
                     .finalLayout = VK_IMAGE_LAYOUT_GENERAL,
                 },
