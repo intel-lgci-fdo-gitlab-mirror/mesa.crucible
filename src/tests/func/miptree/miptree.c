@@ -105,6 +105,7 @@ struct test_data {
         VkBuffer vertex_buffer;
         VkDeviceSize vertex_buffer_offset;
         VkRenderPass render_pass;
+        VkSampler sampler;
         VkDescriptorSetLayout set_layout;
         VkPipelineLayout pipeline_layout;
         VkPipeline pipeline;
@@ -1151,9 +1152,10 @@ copy_color_images_with_draw(const test_data_t *data,
                     .dstBinding = 0,
                     .dstArrayElement = 0,
                     .descriptorCount = 1,
-                    .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+                    .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
                     .pImageInfo = (VkDescriptorImageInfo[]) {
                         {
+                            .sampler = data->draw.sampler,
                             .imageView = tex_views[i],
                             .imageLayout = VK_IMAGE_LAYOUT_GENERAL,
                         },
@@ -1198,8 +1200,30 @@ miptree_upload_copy_with_draw(const test_data_t *data)
     /* Only color buffers can be drawn into */
     assert(params->aspect == VK_IMAGE_ASPECT_COLOR_BIT);
 
+    VkCommandBuffer cmd = qoAllocateCommandBuffer(t_device, t_cmd_pool);
+    qoBeginCommandBuffer(cmd);
+
     for (uint32_t i = 0; i < mt->mipslices.len; ++i) {
         const mipslice_t *slice = &mt->mipslices.data[i];
+
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_HOST_BIT,
+                             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                             0, 0, NULL, 0, NULL, 1,
+                             &(VkImageMemoryBarrier) {
+                                 .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                                 .srcAccessMask = VK_ACCESS_HOST_WRITE_BIT,
+                                 .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
+                                 .oldLayout = VK_IMAGE_LAYOUT_PREINITIALIZED,
+                                 .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+                                 .image = slice->src_vk_image,
+                                 .subresourceRange = {
+                                     .aspectMask = params->aspect,
+                                     .baseMipLevel = 0,
+                                     .levelCount = 1,
+                                     .baseArrayLayer = 0,
+                                     .layerCount = 1,
+                                 },
+                             });
 
         extents[i].width = slice->width;
         extents[i].height = slice->height;
@@ -1228,6 +1252,9 @@ miptree_upload_copy_with_draw(const test_data_t *data)
                 .layerCount = 1,
             });
     }
+
+    qoEndCommandBuffer(cmd);
+    qoQueueSubmit(t_queue, 1, &cmd, VK_NULL_HANDLE);
 
     copy_color_images_with_draw(data, extents, tex_views, att_views,
                                 num_views);
@@ -1492,26 +1519,45 @@ init_draw_data(test_draw_data_t *draw_data)
         }
     );
 
-    VkShaderModule fs = qoCreateShaderModuleGLSL(t_device, FRAGMENT,
-        layout(set = 0, binding = 0) uniform sampler2D u_tex;
-        layout(location = 0) out vec4 f_color;
+    VkShaderModule fs;
+    if (params->format == VK_FORMAT_S8_UINT) {
+        fs = qoCreateShaderModuleGLSL(t_device, FRAGMENT,
+            layout(set = 0, binding = 0) uniform usampler2D u_tex;
+            layout(location = 0) out uvec4 f_color;
 
-        // glslang doesn't get the Vulkan default right so we have to
-        // manually re-declare gl_FragCoord
-        layout(origin_upper_left) in vec4 gl_FragCoord;
+            // glslang doesn't get the Vulkan default right so we have to
+            // manually re-declare gl_FragCoord
+            layout(origin_upper_left) in vec4 gl_FragCoord;
 
-        void main()
-        {
-            f_color = texelFetch(u_tex, ivec2(gl_FragCoord), 0);
-        }
-    );
+            void main()
+            {
+                f_color = texelFetch(u_tex, ivec2(gl_FragCoord), 0);
+            }
+        );
+    } else {
+        fs = qoCreateShaderModuleGLSL(t_device, FRAGMENT,
+            layout(set = 0, binding = 0) uniform sampler2D u_tex;
+            layout(location = 0) out vec4 f_color;
+
+            // glslang doesn't get the Vulkan default right so we have to
+            // manually re-declare gl_FragCoord
+            layout(origin_upper_left) in vec4 gl_FragCoord;
+
+            void main()
+            {
+                f_color = texelFetch(u_tex, ivec2(gl_FragCoord), 0);
+            }
+        );
+    }
+
+    VkSampler sampler = qoCreateSampler(t_device);
 
     VkDescriptorSetLayout set_layout = qoCreateDescriptorSetLayout(t_device,
         .bindingCount = 1,
         .pBindings = (VkDescriptorSetLayoutBinding[]) {
             {
                 .binding = 0,
-                .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+                .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
                 .descriptorCount = 1,
                 .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
             },
@@ -1573,6 +1619,7 @@ init_draw_data(test_draw_data_t *draw_data)
         .vertex_buffer = vb,
         .vertex_buffer_offset = 0,
         .num_vertices = num_vertices,
+        .sampler = sampler,
         .set_layout = set_layout,
         .pipeline_layout = pipeline_layout,
         .pipeline = pipeline,
