@@ -20,6 +20,7 @@
 // IN THE SOFTWARE.
 
 #include "tapi/t.h"
+#include "util/misc.h"
 
 #include "src/tests/func/desc/dynamic-spirv.h"
 
@@ -144,17 +145,27 @@ test(void)
                                 .descriptorPool = t_descriptor_pool,
                                 .pSetLayouts = &set_layout);
 
+    VkDeviceSize min_align =
+        params->descriptor_type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC ?
+        t_physical_dev_props->limits.minUniformBufferOffsetAlignment :
+        t_physical_dev_props->limits.minStorageBufferOffsetAlignment;
+    const uint32_t entry_size = 2 * 4 * sizeof(float);
+    const uint32_t entry_stride =
+        (entry_size + min_align - 1) & ~(min_align - 1);
+    const uint32_t vertex_offset = MAX(1024u, 3 * entry_stride);
+    const uint32_t buffer_size = vertex_offset + 1024;
+
     VkBuffer buffer = qoCreateBuffer(t_device,
                                      .usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT |
                                               VK_BUFFER_USAGE_VERTEX_BUFFER_BIT |
                                               VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                                     .size = 4096);
+                                     .size = buffer_size);
 
     VkDeviceMemory mem = qoAllocBufferMemory(t_device, buffer,
         .properties = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
 
-    void *map = qoMapMemory(t_device, mem, 0, 4096, 0);
-    memset(map, 192, 4096);
+    void *map = qoMapMemory(t_device, mem, 0, buffer_size, 0);
+    memset(map, 192, buffer_size);
 
     qoBindBufferMemory(t_device, buffer, mem, 0);
 
@@ -166,9 +177,9 @@ test(void)
         HEX_COLOR(0xe06d06),
         {  0.3,  0.3, 0.0, 0.0 },
     };
-    memcpy(map, color, sizeof(color));
+    for (uint32_t i = 0; i < 3; i++)
+        memcpy(map + i * entry_stride, color[i * 2], entry_size);
 
-    uint32_t vertex_offset = 1024;
     static const float vertex_data[] = {
         // Triangle coordinates
         -0.5, -0.5, 0.0, 1.0,
@@ -192,7 +203,7 @@ test(void)
                 .pBufferInfo = &(VkDescriptorBufferInfo) {
                     .buffer = buffer,
                     .offset = 0,
-                    .range = sizeof(color),
+                    .range = entry_size,
                 },
             },
         }, 0, NULL);
@@ -221,14 +232,14 @@ test(void)
                             &set, 1, dynamic_offsets);
     vkCmdDraw(t_cmd_buffer, 4, 1, 0, 0);
 
-    dynamic_offsets[0] = 32;
+    dynamic_offsets[0] = entry_stride;
     vkCmdBindDescriptorSets(t_cmd_buffer,
                             VK_PIPELINE_BIND_POINT_GRAPHICS,
                             pipeline_layout, 0, 1,
                             &set, 1, dynamic_offsets);
     vkCmdDraw(t_cmd_buffer, 4, 1, 0, 0);
 
-    dynamic_offsets[0] = 64;
+    dynamic_offsets[0] = 2 * entry_stride;
     vkCmdBindDescriptorSets(t_cmd_buffer,
                             VK_PIPELINE_BIND_POINT_GRAPHICS,
                             pipeline_layout, 0, 1,
