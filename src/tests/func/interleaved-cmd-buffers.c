@@ -64,6 +64,7 @@ setup_src(struct src *src)
            .depth = 1,
        },
        .tiling = VK_IMAGE_TILING_LINEAR,
+       .initialLayout = VK_IMAGE_LAYOUT_PREINITIALIZED,
        .usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
 
     VkMemoryRequirements mem_reqs =
@@ -125,6 +126,30 @@ compare_images(struct src *src, struct dest *dest1, struct dest *dest2)
 }
 
 static void
+transition_src_to_general(VkCommandBuffer cmd, struct src *src)
+{
+    vkCmdPipelineBarrier(cmd,
+        VK_PIPELINE_STAGE_HOST_BIT,
+        VK_PIPELINE_STAGE_TRANSFER_BIT,
+        0, 0, NULL, 0, NULL, 1,
+        &(VkImageMemoryBarrier) {
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+            .srcAccessMask = VK_ACCESS_HOST_WRITE_BIT,
+            .dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
+            .oldLayout = VK_IMAGE_LAYOUT_PREINITIALIZED,
+            .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+            .image = src->vk_image,
+            .subresourceRange = {
+                .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+                .baseMipLevel = 0,
+                .levelCount = 1,
+                .baseArrayLayer = 0,
+                .layerCount = 1,
+            },
+        });
+}
+
+static void
 test_end1_submit1_end2_submit2(void)
 {
     struct src src;
@@ -135,6 +160,7 @@ test_end1_submit1_end2_submit2(void)
     setup_dest(&dest1);
     setup_dest(&dest2);
 
+    transition_src_to_general(dest1.cmd, &src);
     vkCmdCopyImageToBuffer(dest1.cmd, src.vk_image, VK_IMAGE_LAYOUT_GENERAL,
                            dest1.buffer, 1, &copy);
     qoEndCommandBuffer(dest1.cmd);
@@ -161,6 +187,7 @@ test_end1_end2_submit1_submit2(void)
     setup_dest(&dest1);
     setup_dest(&dest2);
 
+    transition_src_to_general(dest1.cmd, &src);
     vkCmdCopyImageToBuffer(dest1.cmd, src.vk_image, VK_IMAGE_LAYOUT_GENERAL,
                            dest1.buffer, 1, &copy);
     qoEndCommandBuffer(dest1.cmd);
