@@ -234,7 +234,8 @@ test(void)
     vkCmdPipelineBarrier(
         t_cmd_buffer,
         VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+        VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
         0,
         1, &(VkMemoryBarrier) {
             .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER,
@@ -267,7 +268,7 @@ test(void)
             .renderPass = render_pass,
             .framebuffer = framebuffer,
             .renderArea = { { 0, 0 }, { t_width, t_height } },
-            .clearValueCount = 2,
+            .clearValueCount = 1,
             .pClearValues = (VkClearValue[]) {
                 { .color = { .float32 = { 1.0, 0.0, 0.0, 1.0 } } },
             }
