@@ -26,6 +26,7 @@
 
 #include <stdlib.h>
 
+#include "framework/test/test.h"
 #include "util/vk_wrapper.h"
 
 bool
@@ -34,35 +35,49 @@ runner_get_vulkan_queue_count(uint32_t device_id, uint32_t *count)
     if (device_id == 0 || count == NULL)
         return false;
 
+    uint32_t api_version = VK_MAKE_VERSION(1, 0, 0);
+    PFN_vkEnumerateInstanceVersion enumerate_instance_version =
+        (PFN_vkEnumerateInstanceVersion)
+        vkGetInstanceProcAddr(NULL, "vkEnumerateInstanceVersion");
+    if (enumerate_instance_version &&
+        enumerate_instance_version(&api_version) != VK_SUCCESS)
+        api_version = VK_MAKE_VERSION(1, 0, 0);
+
     VkResult res;
-    uint32_t instance_extension_count;
+    uint32_t instance_extension_count = 0;
     res = vkEnumerateInstanceExtensionProperties(NULL,
         &instance_extension_count, NULL);
     if (res != VK_SUCCESS)
         return false;
 
-    VkExtensionProperties *instance_extension_props;
-    instance_extension_props =
-        malloc(instance_extension_count * sizeof(*instance_extension_props));
-    if (instance_extension_props == NULL)
-        return false;
+    VkExtensionProperties *instance_extension_props = NULL;
+    const char **ext_names = NULL;
+    if (instance_extension_count > 0) {
+        instance_extension_props =
+            malloc(instance_extension_count * sizeof(*instance_extension_props));
+        if (instance_extension_props == NULL)
+            return false;
 
-    res = vkEnumerateInstanceExtensionProperties(NULL,
-        &instance_extension_count, instance_extension_props);
-    if (res != VK_SUCCESS) {
-        free(instance_extension_props);
-        return false;
-    }
+        res = vkEnumerateInstanceExtensionProperties(NULL,
+            &instance_extension_count, instance_extension_props);
+        if (res != VK_SUCCESS) {
+            free(instance_extension_props);
+            return false;
+        }
 
-    const char **ext_names;
-    ext_names = malloc(instance_extension_count * sizeof(*ext_names));
-    if (ext_names == NULL) {
-        free(instance_extension_props);
-        return false;
-    }
+        test_filter_skipped_instance_extensions(instance_extension_props,
+                                                &instance_extension_count);
 
-    for (uint32_t i = 0; i < instance_extension_count; i++) {
-        ext_names[i] = instance_extension_props[i].extensionName;
+        if (instance_extension_count > 0) {
+            ext_names = malloc(instance_extension_count * sizeof(*ext_names));
+            if (ext_names == NULL) {
+                free(instance_extension_props);
+                return false;
+            }
+
+            for (uint32_t i = 0; i < instance_extension_count; i++)
+                ext_names[i] = instance_extension_props[i].extensionName;
+        }
     }
 
     VkInstance instance;
@@ -72,7 +87,7 @@ runner_get_vulkan_queue_count(uint32_t device_id, uint32_t *count)
             .pNext = NULL,
             .pApplicationInfo = &(VkApplicationInfo) {
                 .pApplicationName = "crucible",
-                .apiVersion = VK_MAKE_VERSION(1, 0, 0),
+                .apiVersion = api_version,
             },
             .enabledExtensionCount = instance_extension_count,
             .ppEnabledExtensionNames = ext_names,

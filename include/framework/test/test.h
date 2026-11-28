@@ -59,3 +59,5 @@ bool test_is_current(void);
 void test_start(test_t *test);
 void test_wait(test_t *test);
 test_result_t test_get_result(test_t *test);
+void test_filter_skipped_instance_extensions(VkExtensionProperties *props,
+                                             uint32_t *count);
