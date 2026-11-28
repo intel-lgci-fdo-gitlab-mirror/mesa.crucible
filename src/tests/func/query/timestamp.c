@@ -34,6 +34,7 @@ get_timestamp(void)
 
     VkCommandBuffer cmdBuffer = qoAllocateCommandBuffer(t_device, t_cmd_pool);
     qoBeginCommandBuffer(cmdBuffer);
+    vkCmdResetQueryPool(cmdBuffer, pool, 0, 2);
     vkCmdWriteTimestamp(cmdBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, pool, 0);
     vkCmdWriteTimestamp(cmdBuffer, VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT, pool, 1);
     qoEndCommandBuffer(cmdBuffer);
