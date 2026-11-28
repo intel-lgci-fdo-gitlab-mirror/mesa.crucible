@@ -281,7 +281,7 @@ test_dynamic(VkShaderStageFlagBits ubo_stage)
                     .binding = 0,
                     .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
                     .descriptorCount = 1,
-                    .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
+                    .stageFlags = ubo_stage,
                     .pImmutableSamplers = NULL,
                 },
             });
