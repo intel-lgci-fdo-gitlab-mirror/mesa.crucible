@@ -41,6 +41,12 @@ test_gitlab_4037(void)
 
     t_require_ext("VK_KHR_depth_stencil_resolve");
 
+    VkImageFormatProperties image_props;
+    VkResult res = vkGetPhysicalDeviceImageFormatProperties(
+        t_physical_dev, format, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL,
+        VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, 0, &image_props);
+    if (res != VK_SUCCESS || !(image_props.sampleCounts & VK_SAMPLE_COUNT_2_BIT))
+        t_skipf("VK_FORMAT_D24_UNORM_S8_UINT with 2x samples not supported");
 
     VkImage images[2];
 
