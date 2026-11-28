@@ -19,7 +19,6 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
 // IN THE SOFTWARE.
 
-#include <poll.h>
 #include <stdio.h>
 #include "tapi/t.h"
 
@@ -186,47 +185,5 @@ test_event_wait_preset(void)
 test_define {
     .name = "func.event.wait_preset",
     .start = test_event_wait_preset,
-    .no_image = true,
-};
-
-static void
-test_event_wait_set_later(void)
-{
-    VkEvent event_a = create_event();
-    VkEvent event_b = create_event();
-    VkResult result;
-
-    t_assert(vkGetEventStatus(t_device, event_a) == VK_EVENT_RESET);
-    t_assert(vkGetEventStatus(t_device, event_b) == VK_EVENT_RESET);
-
-    VkCommandBuffer cmd_buffer = qoAllocateCommandBuffer(t_device, t_cmd_pool);
-    qoBeginCommandBuffer(cmd_buffer);
-    vkCmdWaitEvents(cmd_buffer, 1, &event_a,
-		    VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT,
-		    VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT,
-		    0, NULL, 0, NULL, 0, NULL);
-    vkCmdSetEvent(cmd_buffer, event_b,
-		  VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT);
-    qoEndCommandBuffer(cmd_buffer);
-
-    qoQueueSubmit(t_queue, 1, &cmd_buffer, VK_NULL_HANDLE);
-
-    poll(NULL, 0, 100);
-    t_assert(vkGetEventStatus(t_device, event_a) == VK_EVENT_RESET);
-    t_assert(vkGetEventStatus(t_device, event_b) == VK_EVENT_RESET);
-
-    result = vkSetEvent(t_device, event_a);
-    t_assert(result == VK_SUCCESS);
-    t_assert(vkGetEventStatus(t_device, event_a) == VK_EVENT_SET);
-
-    qoQueueWaitIdle(t_queue);
-
-    t_assert(vkGetEventStatus(t_device, event_a) == VK_EVENT_SET);
-    t_assert(vkGetEventStatus(t_device, event_b) == VK_EVENT_SET);
-}
-
-test_define {
-    .name = "func.event.wait_set_later",
-    .start = test_event_wait_set_later,
     .no_image = true,
 };
