@@ -88,7 +88,7 @@ test(void)
             {
                 .location = 0,
                 .binding = 0,
-                .format = VK_FORMAT_R32G32_UINT,
+                .format = VK_FORMAT_R32G32_SFLOAT,
                 .offset = 0,
             },
         },
