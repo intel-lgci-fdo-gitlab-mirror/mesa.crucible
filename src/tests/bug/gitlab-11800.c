@@ -148,7 +148,9 @@ test(void)
     float uniform_data;
     memset(&uniform_data, -1, sizeof(uniform_data));
 
-    VkBuffer uniform_buffer = qoCreateBuffer(t_device, .size = sizeof(uniform_data));
+    VkBuffer uniform_buffer = qoCreateBuffer(t_device,
+        .size = sizeof(uniform_data),
+        .usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
 
     VkDeviceMemory uniform_mem = qoAllocBufferMemory(t_device, uniform_buffer,
 						     .properties = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT|VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);

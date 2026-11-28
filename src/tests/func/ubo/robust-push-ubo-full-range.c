@@ -118,7 +118,9 @@ create_buffer(void)
 {
     const VkDeviceSize buffer_size = UBO_BLOCK_SIZE * UBO_BLOCK_COUNT;
 
-    VkBuffer buffer = qoCreateBuffer(t_device, .size = buffer_size);
+    VkBuffer buffer = qoCreateBuffer(t_device,
+        .size = buffer_size,
+        .usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
 
     VkDeviceMemory mem = qoAllocBufferMemory(t_device, buffer,
         .properties = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT |

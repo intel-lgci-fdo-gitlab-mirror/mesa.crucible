@@ -115,7 +115,9 @@ test(void)
                                 .descriptorPool = t_descriptor_pool,
                                 .pSetLayouts = &set_layout);
 
-    VkBuffer buffer_in = qoCreateBuffer(t_device, .size = 4096);
+    VkBuffer buffer_in = qoCreateBuffer(t_device,
+        .size = 4096,
+        .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
 
     VkDeviceMemory mem_in = qoAllocBufferMemory(t_device, buffer_in,
         .properties = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
@@ -126,7 +128,9 @@ test(void)
 
     qoBindBufferMemory(t_device, buffer_in, mem_in, 0);
 
-    VkBuffer buffer_out = qoCreateBuffer(t_device, .size = 4096);
+    VkBuffer buffer_out = qoCreateBuffer(t_device,
+        .size = 4096,
+        .usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
     VkDeviceMemory mem_out = qoAllocBufferMemory(t_device, buffer_out,
         .properties = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     qoBindBufferMemory(t_device, buffer_out, mem_out, 0);

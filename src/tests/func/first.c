@@ -173,7 +173,9 @@ test(void)
         t_physical_dev_props->limits.minUniformBufferOffsetAlignment);
     const uint32_t ubo_size = ubo_stride * 3;
 
-    VkBuffer uniform_buffer = qoCreateBuffer(t_device, .size = ubo_size);
+    VkBuffer uniform_buffer = qoCreateBuffer(t_device,
+        .size = ubo_size,
+        .usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
 
     VkDeviceMemory uniform_mem = qoAllocBufferMemory(t_device, uniform_buffer,
 						     .properties = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT|VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);

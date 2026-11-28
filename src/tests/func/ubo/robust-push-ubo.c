@@ -133,7 +133,9 @@ create_buffer(uint32_t bind_offset)
         t_physical_dev_props->limits.minUniformBufferOffsetAlignment;
     assert(bind_offset % ubo_align == 0);
 
-    VkBuffer buffer = qoCreateBuffer(t_device, .size = buffer_size);
+    VkBuffer buffer = qoCreateBuffer(t_device,
+        .size = buffer_size,
+        .usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
 
     VkDeviceMemory mem = qoAllocBufferMemory(t_device, buffer,
         .properties = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT |
