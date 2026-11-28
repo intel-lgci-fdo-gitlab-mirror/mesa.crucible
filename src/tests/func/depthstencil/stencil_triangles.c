@@ -114,6 +114,9 @@ draw_triangle(void)
                     f_color = v_color;
                 }
             ),
+            .dynamicStates = (1u << VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK) |
+                             (1u << VK_DYNAMIC_STATE_STENCIL_WRITE_MASK) |
+                             (1u << VK_DYNAMIC_STATE_STENCIL_REFERENCE),
             .pNext =
         &(VkGraphicsPipelineCreateInfo) {
             .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
