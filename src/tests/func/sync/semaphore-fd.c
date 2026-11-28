@@ -827,6 +827,7 @@ test_opaque_fd(void)
 
     logi("All compute batches queued\n");
 
+    vkQueueWaitIdle(ctx2.queue);
     check_memory_contents(&ctx1, cpu_data, mem1, handle_type, true, false);
 }
 
@@ -923,8 +924,8 @@ test_opaque_fd_no_sync(void)
 
     logi("All compute batches queued\n");
 
-    check_memory_contents(&ctx1, cpu_data, mem1, handle_type, true, true);
     vkQueueWaitIdle(ctx2.queue);
+    check_memory_contents(&ctx1, cpu_data, mem1, handle_type, true, true);
 }
 
 test_define {
@@ -1080,8 +1081,8 @@ test_sync_fd(void)
 
     logi("All compute batches queued\n");
 
-    check_memory_contents(&ctx1, cpu_data, mem1, handle_type, true, false);
     vkQueueWaitIdle(ctx2.queue);
+    check_memory_contents(&ctx1, cpu_data, mem1, handle_type, true, false);
 }
 
 test_define {
