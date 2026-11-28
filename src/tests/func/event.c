@@ -169,7 +169,7 @@ test_event_wait_preset(void)
 
     cmd_buffer_do(cmd_buffer) {
 	    vkCmdWaitEvents(cmd_buffer, 1, &event_a,
-			    VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT,
+			    VK_PIPELINE_STAGE_HOST_BIT,
 			    VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT,
 			    0, NULL, 0, NULL, 0, NULL);
 	    vkCmdSetEvent(cmd_buffer, event_b,
@@ -178,6 +178,9 @@ test_event_wait_preset(void)
 
     t_assert(vkGetEventStatus(t_device, event_a) == VK_EVENT_SET);
     t_assert(vkGetEventStatus(t_device, event_b) == VK_EVENT_SET);
+
+    vkDestroyEvent(t_device, event_a, NULL);
+    vkDestroyEvent(t_device, event_b, NULL);
 }
 
 test_define {
