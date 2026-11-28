@@ -545,6 +545,7 @@ test_color8_shared_memory(void)
         NULL,
         &mem);
     assert(res == VK_SUCCESS);
+    t_cleanup_push_vk_device_memory(t_device, mem);
 
     for (uint32_t i = 0; i < num_attachments; ++i) {
         qoBindImageMemory(t_device, images[i], mem, i * (mem_reqs.size / 3));

@@ -56,6 +56,7 @@ test_common(VkShaderModule cs, bool int64, unsigned num_values, void *init, void
             .flags = 0,
             .layout = pipeline_layout
         }, NULL, &pipeline);
+    t_cleanup_push_vk_pipeline(t_device, pipeline);
 
     vkCmdBindPipeline(t_cmd_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline);
 

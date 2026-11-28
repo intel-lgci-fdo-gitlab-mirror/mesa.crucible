@@ -71,6 +71,7 @@ common_init(VkShaderModule cs, const uint32_t ssbo_size,
             .flags = 0,
             .layout = pipeline_layout
         }, NULL, &pipeline);
+    t_cleanup_push_vk_pipeline(t_device, pipeline);
 
     VkDescriptorSet set =
         qoAllocateDescriptorSet(t_device,

@@ -180,6 +180,7 @@ test_gitlab_4037(void)
         },
         NULL,
         &pass);
+    t_cleanup_push_vk_render_pass(t_device, pass);
 
     VkFramebuffer fb = qoCreateFramebuffer(t_device,
         .renderPass = pass,

@@ -37,6 +37,7 @@ create_image_and_bind_memory(const VkImageCreateInfo *info)
     VkDeviceMemory mem;
 
     vkCreateImage(t_device, info, NULL, &img);
+    t_cleanup_push_vk_image(t_device, img);
     mem = qoAllocImageMemory(t_device, img,
                              .properties = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
     qoBindImageMemory(t_device, img, mem, 0);
