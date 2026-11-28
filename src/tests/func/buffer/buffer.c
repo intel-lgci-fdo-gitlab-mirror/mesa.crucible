@@ -27,6 +27,7 @@ struct copy_buffer_test {
     VkBuffer buffer1;
     VkBuffer buffer2;
     VkDeviceMemory mem;
+    VkDeviceSize buffer2_offset;
     VkMemoryRequirements total_buffer_reqs;
 };
 
@@ -47,7 +48,10 @@ create_sized_buffers(struct copy_buffer_test *buf_test, int buffer_size)
     buf_test->total_buffer_reqs =
        qoGetBufferMemoryRequirements(t_device, buf_test->buffer1);
 
-    buf_test->total_buffer_reqs.size *= 2;
+    VkDeviceSize alignment = buf_test->total_buffer_reqs.alignment;
+    buf_test->buffer2_offset =
+        (buf_test->total_buffer_reqs.size + alignment - 1) & ~(alignment - 1);
+    buf_test->total_buffer_reqs.size += buf_test->buffer2_offset;
 
     buf_test->mem = qoAllocMemoryFromRequirements(t_device,
                                                   &buf_test->total_buffer_reqs,
@@ -61,12 +65,12 @@ create_sized_buffers(struct copy_buffer_test *buf_test, int buffer_size)
         map32[i] = i;
 
     // Fill the rest with 0xdeadbeef
-    uint32_t *map32_2 = map + (buf_test->total_buffer_reqs.size / 2);
+    uint32_t *map32_2 = map + buf_test->buffer2_offset;
     for (unsigned i = 0; i < buffer_size / sizeof(*map32); i++)
         map32_2[i] = 0xdeadbeef;
 
     qoBindBufferMemory(t_device, buf_test->buffer1, buf_test->mem, 0);
-    qoBindBufferMemory(t_device, buf_test->buffer2, buf_test->mem, buf_test->total_buffer_reqs.size / 2);
+    qoBindBufferMemory(t_device, buf_test->buffer2, buf_test->mem, buf_test->buffer2_offset);
     vkUnmapMemory(t_device, buf_test->mem);
 }
 
@@ -76,7 +80,7 @@ check_copy_buffer_result(struct copy_buffer_test *buf_test, int buffer_size, uin
     void *map;
     vkMapMemory(t_device, buf_test->mem, 0, buf_test->total_buffer_reqs.size, 0, &map);
     uint32_t *map32 = map;
-    uint32_t *map32_2 = map + (buf_test->total_buffer_reqs.size / 2);
+    uint32_t *map32_2 = map + buf_test->buffer2_offset;
     uint32_t offset_dw = offset / sizeof(*map32);
     for (unsigned i = 0; i < offset_dw; i++) {
         t_assertf(map32_2[i] == 0xdeadbeef,
