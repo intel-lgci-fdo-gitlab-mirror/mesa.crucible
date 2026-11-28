@@ -291,7 +291,9 @@ outputs_per_primitive_block(void)
         QO_EXTENSION GL_EXT_mesh_shader : require
         QO_TARGET_ENV spirv1.4
         layout(location = 0) in vec4 in_color;
-        perprimitiveEXT layout(location = 4) in float in_alpha;
+        perprimitiveEXT layout(location = 4) in PerPrimitive {
+            float in_alpha;
+        };
         layout(location = 0) out vec4 out_color;
         void main()
         {
