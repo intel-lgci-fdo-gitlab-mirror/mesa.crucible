@@ -7,10 +7,13 @@
 
 /* This is a test for https://gitlab.freedesktop.org/mesa/mesa/-/issues/14348
  *
- * Query pool coherency issue with the copy shader.
+ * Query pool coherency issue with the copy shader: each batch uses an odd
+ * count > 6 so both copies exceed ANV's copy-shader threshold and adjacent
+ * queries at the batch boundary share a cache line, with no transfer barrier
+ * between the two copies (writing disjoint halves of the result buffer).
  */
 
-#define QUERY_COUNT (6)
+#define QUERY_COUNT (7)
 
 static void
 test()
@@ -20,11 +23,13 @@ test()
 
         layout (local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
         layout(set = 0, binding = 0, rgba8) uniform writeonly image2D img;
+        layout(push_constant) uniform Push {
+            uint idx;
+        } pc;
 
         void main()
         {
-            ivec2 id = ivec2(gl_GlobalInvocationID.xy);
-            imageStore(img, id, vec4(1.0, 1.0, 1.0, 1.0));
+            imageStore(img, ivec2(pc.idx, 0), vec4(1.0, 1.0, 1.0, 1.0));
         }
         );
 
@@ -44,7 +49,13 @@ test()
     VkPipelineLayout pipeline_layout =
         qoCreatePipelineLayout(t_device,
                                .setLayoutCount = 1,
-                               .pSetLayouts = &set_layout);
+                               .pSetLayouts = &set_layout,
+                               .pushConstantRangeCount = 1,
+                               .pPushConstantRanges = &(VkPushConstantRange) {
+                                   .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
+                                   .offset = 0,
+                                   .size = sizeof(uint32_t),
+                               });
 
     VkPipeline pipeline;
     VkResult result = vkCreateComputePipelines(
@@ -68,7 +79,7 @@ test()
                                   .flags = VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT,
                                   .imageType = VK_IMAGE_TYPE_2D,
                                   .format = VK_FORMAT_R8G8B8A8_UNORM,
-                                  .extent = {1, 1, 1},
+                                  .extent = {2 * QUERY_COUNT, 1, 1},
                                   .mipLevels = 1,
                                   .arrayLayers = 1,
                                   .samples = VK_SAMPLE_COUNT_1_BIT,
@@ -118,11 +129,13 @@ test()
     VkQueryPool query_pool = qoCreateQueryPool(
         t_device,
         .queryType = VK_QUERY_TYPE_PIPELINE_STATISTICS,
-        .queryCount = 12,
+        .queryCount = 2 * QUERY_COUNT,
         .pipelineStatistics = VK_QUERY_PIPELINE_STATISTIC_COMPUTE_SHADER_INVOCATIONS_BIT);
 
 
     /* Beginning of commands */
+
+    vkCmdResetQueryPool(t_cmd_buffer, query_pool, 0, 2 * QUERY_COUNT);
 
     vkCmdPipelineBarrier(
         t_cmd_buffer,
@@ -149,12 +162,14 @@ test()
                             pipeline_layout, 0, 1, &set, 0, NULL);
     vkCmdBindPipeline(t_cmd_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline);
 
-    for (uint32_t i = 0; i < QUERY_COUNT; i++)
-        vkCmdBeginQuery(t_cmd_buffer, query_pool, i * 2, 0);
-    vkCmdDispatch(t_cmd_buffer, 1, 1, 1);
-    for (uint32_t i = 0; i < QUERY_COUNT; i++)
-        vkCmdEndQuery(t_cmd_buffer, query_pool, i * 2);
-    vkCmdCopyQueryPoolResults(t_cmd_buffer, query_pool, 0, 2 * QUERY_COUNT,
+    for (uint32_t i = 0; i < QUERY_COUNT; i++) {
+        vkCmdPushConstants(t_cmd_buffer, pipeline_layout,
+                           VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(i), &i);
+        vkCmdBeginQuery(t_cmd_buffer, query_pool, i, 0);
+        vkCmdDispatch(t_cmd_buffer, 1, 1, 1);
+        vkCmdEndQuery(t_cmd_buffer, query_pool, i);
+    }
+    vkCmdCopyQueryPoolResults(t_cmd_buffer, query_pool, 0, QUERY_COUNT,
                               buffer, 0, 8,
                               VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT);
 
@@ -162,15 +177,18 @@ test()
         t_cmd_buffer,
         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-        0, 0, NULL, 0, NULL, 0 , NULL);
+        0, 0, NULL, 0, NULL, 0, NULL);
 
-    for (uint32_t i = 0; i < QUERY_COUNT; i++)
-        vkCmdBeginQuery(t_cmd_buffer, query_pool, i * 2 + 1, 0);
-    vkCmdDispatch(t_cmd_buffer, 1, 1, 1);
-    for (uint32_t i = 0; i < QUERY_COUNT; i++)
-        vkCmdEndQuery(t_cmd_buffer, query_pool, i * 2 + 1);
-    vkCmdCopyQueryPoolResults(t_cmd_buffer, query_pool, 0, 2 * QUERY_COUNT,
-                              buffer, 0, 8,
+    for (uint32_t i = 0; i < QUERY_COUNT; i++) {
+        uint32_t idx = QUERY_COUNT + i;
+        vkCmdPushConstants(t_cmd_buffer, pipeline_layout,
+                           VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(idx), &idx);
+        vkCmdBeginQuery(t_cmd_buffer, query_pool, idx, 0);
+        vkCmdDispatch(t_cmd_buffer, 1, 1, 1);
+        vkCmdEndQuery(t_cmd_buffer, query_pool, idx);
+    }
+    vkCmdCopyQueryPoolResults(t_cmd_buffer, query_pool, QUERY_COUNT, QUERY_COUNT,
+                              buffer, QUERY_COUNT * 8, 8,
                               VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT);
 
     vkCmdPipelineBarrier(
