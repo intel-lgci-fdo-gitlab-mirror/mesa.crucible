@@ -9,9 +9,11 @@ cru_feature_has_extension(const struct cru_feature_context *context,
                           const char *name)
 {
     const VkDeviceCreateInfo *info = context->device_info;
-    for (uint32_t i = 0; i < info->enabledExtensionCount; i++) {
-        if (strcmp(name, info->ppEnabledExtensionNames[i]) == 0)
-            return true;
+    if (info) {
+        for (uint32_t i = 0; i < info->enabledExtensionCount; i++) {
+            if (strcmp(name, info->ppEnabledExtensionNames[i]) == 0)
+                return true;
+        }
     }
     for (uint32_t i = 0; i < context->instance_extension_count; i++) {
         if (strcmp(name, context->instance_extensions[i].extensionName) == 0)
@@ -20,25 +22,84 @@ cru_feature_has_extension(const struct cru_feature_context *context,
     return false;
 }
 
-static void
-exclude_extension(VkDeviceCreateInfo *info, const char *name)
+static uint32_t
+get_effective_instance_version(uint32_t api_version)
 {
-    for (uint32_t i = 0; i < info->enabledExtensionCount; i++) {
-        if (strcmp(name, info->ppEnabledExtensionNames[i]) != 0)
-            continue;
+    uint32_t loader_version = VK_MAKE_VERSION(1, 0, 0);
+    PFN_vkEnumerateInstanceVersion enumerate_instance_version =
+        (PFN_vkEnumerateInstanceVersion)
+        vkGetInstanceProcAddr(NULL, "vkEnumerateInstanceVersion");
+    if (enumerate_instance_version)
+        enumerate_instance_version(&loader_version);
+    return MIN(api_version, loader_version);
+}
 
-        const char **extensions = malloc(info->enabledExtensionCount * sizeof(*extensions));
-        t_assert(extensions != NULL);
-        t_cleanup_push_free(extensions);
-        uint32_t count = 0;
-        for (uint32_t j = 0; j < info->enabledExtensionCount; j++) {
-            if (strcmp(name, info->ppEnabledExtensionNames[j]) != 0)
-                extensions[count++] = info->ppEnabledExtensionNames[j];
-        }
-        info->ppEnabledExtensionNames = extensions;
-        info->enabledExtensionCount = count;
-        return;
+static bool
+has_extension_prop(const VkExtensionProperties *props, uint32_t count,
+                   const char *name)
+{
+    for (uint32_t i = 0; i < count; i++) {
+        if (strcmp(name, props[i].extensionName) == 0)
+            return true;
     }
+    return false;
+}
+
+static void
+remove_extension_prop(VkExtensionProperties *props, uint32_t *count,
+                      const char *name)
+{
+    uint32_t write = 0;
+    for (uint32_t i = 0; i < *count; i++) {
+        if (strcmp(name, props[i].extensionName) != 0) {
+            if (write != i)
+                props[write] = props[i];
+            write++;
+        }
+    }
+    *count = write;
+}
+
+static void
+rebuild_device_extension_names(VkDeviceCreateInfo *info,
+                               const char **names,
+                               const VkExtensionProperties *props,
+                               uint32_t count)
+{
+    for (uint32_t i = 0; i < count; i++)
+        names[i] = props[i].extensionName;
+    info->ppEnabledExtensionNames = names;
+    info->enabledExtensionCount = count;
+}
+
+void
+t_filter_instance_extensions(uint32_t api_version)
+{
+    GET_CURRENT_TEST(t);
+
+    if (t->vk.instance_extension_count == 0)
+        return;
+
+    VkExtensionProperties *filtered =
+        malloc(t->vk.instance_extension_count * sizeof(*filtered));
+    t_assert(filtered != NULL);
+    t_cleanup_push_free(filtered);
+
+    const struct cru_feature_context context = {
+        .api_version = get_effective_instance_version(api_version),
+        .instance_extension_count = t->vk.instance_extension_count,
+        .instance_extensions = t->vk.instance_extension_props,
+    };
+
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < t->vk.instance_extension_count; i++) {
+        if (cru_extension_available(&context,
+                t->vk.instance_extension_props[i].extensionName))
+            filtered[count++] = t->vk.instance_extension_props[i];
+    }
+
+    t->vk.instance_extension_props = filtered;
+    t->vk.instance_extension_count = count;
 }
 
 static void
@@ -120,27 +181,64 @@ t_setup_required_features(VkDeviceCreateInfo *device_info,
                    required->bufferDeviceAddressMultiDeviceEXT;
     if (core_bda && ext_bda)
         return "bufferDeviceAddress + bufferDeviceAddressEXT";
-    if (core_bda)
-        exclude_extension(device_info, "VK_EXT_buffer_device_address");
-    else if (ext_bda)
-        exclude_extension(device_info, "VK_KHR_buffer_device_address");
-    else {
+    if (core_bda) {
+        remove_extension_prop(t->vk.device_extension_props,
+                              &t->vk.device_extension_count,
+                              "VK_EXT_buffer_device_address");
+    } else if (ext_bda) {
+        remove_extension_prop(t->vk.device_extension_props,
+                              &t->vk.device_extension_count,
+                              "VK_KHR_buffer_device_address");
+    } else if (has_extension_prop(t->vk.device_extension_props,
+                                  t->vk.device_extension_count,
+                                  "VK_KHR_buffer_device_address")) {
         // Prefer KHR when neither variant was requested.
-        for (uint32_t i = 0; i < device_info->enabledExtensionCount; i++) {
-            if (strcmp(device_info->ppEnabledExtensionNames[i],
-                       "VK_KHR_buffer_device_address") == 0) {
-                exclude_extension(device_info, "VK_EXT_buffer_device_address");
-                break;
-            }
-        }
+        remove_extension_prop(t->vk.device_extension_props,
+                              &t->vk.device_extension_count,
+                              "VK_EXT_buffer_device_address");
     }
 
+    const char **device_ext_names = NULL;
+    if (t->vk.device_extension_count > 0) {
+        device_ext_names =
+            malloc(t->vk.device_extension_count * sizeof(*device_ext_names));
+        t_assert(device_ext_names != NULL);
+        t_cleanup_push_free(device_ext_names);
+    }
+    rebuild_device_extension_names(device_info, device_ext_names,
+                                   t->vk.device_extension_props,
+                                   t->vk.device_extension_count);
+
+    const uint32_t effective_api_version =
+        MIN(get_effective_instance_version(api_version),
+            t->vk.physical_dev_props.apiVersion);
+
     const struct cru_feature_context context = {
-        .api_version = MIN(api_version, t->vk.physical_dev_props.apiVersion),
+        .api_version = effective_api_version,
         .instance_extension_count = t->vk.instance_extension_count,
         .instance_extensions = t->vk.instance_extension_props,
         .device_info = device_info,
     };
+
+    if (t->vk.device_extension_count > 0) {
+        VkExtensionProperties *filtered =
+            malloc(t->vk.device_extension_count * sizeof(*filtered));
+        t_assert(filtered != NULL);
+        t_cleanup_push_free(filtered);
+
+        uint32_t count = 0;
+        for (uint32_t i = 0; i < t->vk.device_extension_count; i++) {
+            if (cru_extension_available(&context,
+                    t->vk.device_extension_props[i].extensionName))
+                filtered[count++] = t->vk.device_extension_props[i];
+        }
+
+        t->vk.device_extension_props = filtered;
+        t->vk.device_extension_count = count;
+        rebuild_device_extension_names(device_info, device_ext_names,
+                                       t->vk.device_extension_props,
+                                       t->vk.device_extension_count);
+    }
     struct cru_feature_setup setup = {
         .context = &context,
         .supported.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,

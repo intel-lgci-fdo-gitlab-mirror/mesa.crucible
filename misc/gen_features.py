@@ -11,8 +11,9 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from enum import Enum, auto
 from pathlib import Path
 from typing import TypeAlias
 
@@ -58,10 +59,18 @@ class ImplicitFeature:
 
 
 @dataclass(frozen=True, slots=True)
+class ExtensionDependency:
+    name: str
+    depends: str
+
+
+@dataclass(frozen=True, slots=True)
 class FeatureDescriptions:
     names: tuple[str, ...]
     implicit: tuple[ImplicitFeature, ...]
     structures: tuple[FeatureStructure, ...]
+    extension_deps_topo: tuple[ExtensionDependency, ...]
+    extension_deps_sorted: tuple[ExtensionDependency, ...]
 
     def members(self, name: str) -> tuple[tuple[FeatureStructure, FeatureMember], ...]:
         return tuple((struct, member) for struct in self.structures
@@ -77,10 +86,15 @@ def c_api_version(number: str) -> str:
     return f'VK_MAKE_API_VERSION(0, {major}, {minor}, 0)'
 
 
-def condition(expression: str | None) -> str:
+def condition(
+    expression: str | None,
+    extension_predicate: Callable[[str], str] | None = None,
+) -> str:
     """Translate the registry's extension dependency expressions to C."""
     if not expression:
         return 'true'
+    if extension_predicate is None:
+        extension_predicate = lambda token: f'cru_feature_has_extension(context, "{token}")'
     tokens = DEPENDENCY_TOKEN.findall(expression)
     if ''.join(tokens) != re.sub(r'\s+', '', expression):
         raise ValueError(f'Invalid dependency expression {expression!r}: unexpected character')
@@ -105,7 +119,7 @@ def condition(expression: str | None) -> str:
         match = API_VERSION.fullmatch(token)
         if match:
             return f'(context->api_version >= {c_api_version(".".join(match.groups()))})'
-        return f'cru_feature_has_extension(context, "{token}")'
+        return extension_predicate(token)
 
     def conjunction() -> str:
         nonlocal pos
@@ -240,12 +254,15 @@ def collect_features(registry: ET.Element) -> FeatureDescriptions:
                 availability[name].add(available)
                 guards[name].add(None)
     extension_conditions: dict[str, str] = {}
+    extension_meta: dict[str, tuple[str, str | None]] = {}
     for extension in registry.findall('./extensions/extension'):
         if 'vulkan' not in extension.get('supported', '').split(','):
             continue
         extension_name = extension.attrib['name']
+        depends = extension.get('depends')
+        extension_meta[extension_name] = (extension.get('type', ''), depends)
         available = (f'cru_feature_has_extension(context, "{extension_name}") && '
-                     f'{condition(extension.get("depends"))}')
+                     f'{condition(depends)}')
         extension_conditions[extension_name] = f'({available})'
         guard = platforms.get(extension.get('platform', ''))
         if extension.get('provisional') == 'true':
@@ -259,6 +276,42 @@ def collect_features(registry: ET.Element) -> FeatureDescriptions:
                 name = canonical_type(entry.attrib['name'], types)
                 availability[name].add(required)
                 guards[name].add(guard)
+
+    # Emit extension availability predicates in topological order so each
+    # predicate evaluates transitive same-scope dependencies in a single pass.
+    class VisitState(Enum):
+        UNVISITED = auto()
+        VISITING = auto()
+        VISITED = auto()
+
+    extension_deps_topo: list[ExtensionDependency] = []
+    visit_state: dict[str, VisitState] = {}
+
+    def visit_extension(ext_name: str) -> None:
+        state = visit_state.get(ext_name, VisitState.UNVISITED)
+        if state is VisitState.VISITED:
+            return
+        if state is VisitState.VISITING:
+            raise ValueError(f'Cyclic extension dependency involving {ext_name}')
+        ext_type, depends = extension_meta[ext_name]
+        if not depends:
+            visit_state[ext_name] = VisitState.VISITED
+            return
+        visit_state[ext_name] = VisitState.VISITING
+
+        def ext_predicate(token: str) -> str:
+            dep_info = extension_meta.get(token)
+            if dep_info and dep_info[0] == ext_type and dep_info[1]:
+                visit_extension(token)
+                return f'extension_available_{token}(context)'
+            return f'cru_feature_has_extension(context, "{token}")'
+
+        expr = condition(depends, ext_predicate)
+        visit_state[ext_name] = VisitState.VISITED
+        extension_deps_topo.append(ExtensionDependency(ext_name, expr))
+
+    for ext_name in sorted(extension_meta):
+        visit_extension(ext_name)
 
     structures: dict[str, list[ET.Element]] = {}
     for name, element in types.items():
@@ -328,7 +381,9 @@ def collect_features(registry: ET.Element) -> FeatureDescriptions:
                             tuple(sorted(p for p in protections if p is not None)))
         descriptions.append(FeatureStructure(c_type, s_type, tuple(sorted(availability[struct])),
                                              protection_names, tuple(described_members)))
-    return FeatureDescriptions(fields, tuple(implicit), tuple(descriptions))
+    extension_deps_sorted = tuple(sorted(extension_deps_topo, key=lambda dep: dep.name))
+    return FeatureDescriptions(fields, tuple(implicit), tuple(descriptions),
+                               tuple(extension_deps_topo), extension_deps_sorted)
 
 
 TEMPLATE_H = Template(BANNER + '''\
@@ -344,9 +399,51 @@ struct cru_features {
 ''', strict_undefined=True)
 
 TEMPLATE_C = Template(BANNER + '''\
+#include <stdlib.h>
+#include <string.h>
+
 #include "src/framework/test/t_features.h"
 
 const size_t cru_feature_count = ${len(features.names)};
+
+% for ext in features.extension_deps_topo:
+static bool
+extension_available_${ext.name}(const struct cru_feature_context *context)
+{
+    return cru_feature_has_extension(context, "${ext.name}") && ${ext.depends};
+}
+
+% endfor
+struct cru_extension_dep {
+    const char *name;
+    bool (*available)(const struct cru_feature_context *context);
+};
+
+static const struct cru_extension_dep cru_extension_deps[] = {
+% for ext in features.extension_deps_sorted:
+    { "${ext.name}", extension_available_${ext.name} },
+% endfor
+};
+
+static int
+compare_extension_dep(const void *key, const void *elem)
+{
+    const char *name = key;
+    const struct cru_extension_dep *dep = elem;
+    return strcmp(name, dep->name);
+}
+
+bool
+cru_extension_available(const struct cru_feature_context *context,
+                        const char *name)
+{
+    const struct cru_extension_dep *dep = bsearch(
+        name, cru_extension_deps, ARRAY_LENGTH(cru_extension_deps),
+        sizeof(cru_extension_deps[0]), compare_extension_dep);
+    if (!dep)
+        return cru_feature_has_extension(context, name);
+    return dep->available(context);
+}
 
 % for feature in features.implicit:
 static bool

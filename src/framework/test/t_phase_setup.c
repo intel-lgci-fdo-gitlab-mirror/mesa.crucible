@@ -432,6 +432,11 @@ t_setup_vulkan(void)
     test_filter_skipped_instance_extensions(t->vk.instance_extension_props,
                                             &t->vk.instance_extension_count);
 
+    uint32_t api_version = t->def->api_version ?
+        t->def->api_version : VK_MAKE_VERSION(1, 0, 0);
+
+    t_filter_instance_extensions(api_version);
+
     ext_names = malloc(t->vk.instance_extension_count * sizeof(*ext_names));
     t_assert(ext_names);
 
@@ -456,9 +461,6 @@ t_setup_vulkan(void)
         if (strcmp(ext_names[i], "VK_EXT_debug_report") == 0)
             has_debug_report = true;
     }
-
-    uint32_t api_version = t->def->api_version ?
-        t->def->api_version : VK_MAKE_VERSION(1, 0, 0);
 
     res = vkCreateInstance(
         &(VkInstanceCreateInfo) {
