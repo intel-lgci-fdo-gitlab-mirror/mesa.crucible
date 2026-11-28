@@ -166,6 +166,7 @@ test_large_fill(void)
 
         uint64_t bytes_filled = 0, time = 0;
         for (unsigned run = 0; run < runs_per_size; run++) {
+            vkResetQueryPool(t_device, query, 0, 2);
             qoQueueSubmit(t_queue, 1, &cmd_buffer, VK_NULL_HANDLE);
             qoQueueWaitIdle(t_queue);
 
@@ -196,6 +197,10 @@ test_large_fill(void)
 
 test_define {
     .name = "bench.fill-buffer",
+    .api_version = VK_API_VERSION_1_2,
+    .features = {
+        .hostQueryReset = true,
+    },
     .start = test_large_fill,
     .no_image = true,
     .queue_setup = QUEUE_SETUP_TRANSFER,

@@ -187,6 +187,7 @@ test_large_copy(void)
 
         uint64_t bytes_copied = 0, time = 0;
         for (unsigned run = 0; run < runs_per_size; run++) {
+            vkResetQueryPool(t_device, query, 0, 2);
             qoQueueSubmit(t_queue, 1, &cmd_buffer, VK_NULL_HANDLE);
             qoQueueWaitIdle(t_queue);
 
@@ -217,6 +218,10 @@ test_large_copy(void)
 
 test_define {
     .name = "bench.copy-buffer",
+    .api_version = VK_API_VERSION_1_2,
+    .features = {
+        .hostQueryReset = true,
+    },
     .start = test_large_copy,
     .no_image = true,
     .queue_setup = QUEUE_SETUP_TRANSFER,
