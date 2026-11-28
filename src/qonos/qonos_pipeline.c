@@ -209,7 +209,11 @@ qoCreateGraphicsPipeline(VkDevice device,
         pipeline_info.pVertexInputState = &vi_info;
     }
 
-    if (!has_vs || !has_fs || extra->geometryShader != VK_NULL_HANDLE ||
+    bool add_fs = !has_fs &&
+        (!pipeline_info.pRasterizationState->rasterizerDiscardEnable ||
+         extra->fragmentShader != VK_NULL_HANDLE);
+
+    if (!has_vs || add_fs || extra->geometryShader != VK_NULL_HANDLE ||
         extra->meshShader != VK_NULL_HANDLE ||
         extra->taskShader != VK_NULL_HANDLE) {
         /* Make a copy of the shader stages so that we can modify it */
@@ -285,7 +289,7 @@ qoCreateGraphicsPipeline(VkDevice device,
             };
     }
 
-    if (!has_fs) {
+    if (add_fs) {
         VkShaderModule fs = extra->fragmentShader;
 
         if (fs == VK_NULL_HANDLE) {
