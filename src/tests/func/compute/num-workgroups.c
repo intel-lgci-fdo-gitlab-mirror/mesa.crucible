@@ -119,22 +119,20 @@ common_init(CTX *ctx)
 static void
 dispatch_and_wait(CTX *ctx)
 {
-    vkCmdBindPipeline(t_cmd_buffer, VK_PIPELINE_BIND_POINT_COMPUTE,
-                      ctx->pipeline);
+    VkCommandBuffer cmd = qoAllocateCommandBuffer(t_device, t_cmd_pool);
+    qoBeginCommandBuffer(cmd);
 
-    vkCmdBindDescriptorSets(t_cmd_buffer,
-                            VK_PIPELINE_BIND_POINT_COMPUTE,
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, ctx->pipeline);
+
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
                             ctx->pipeline_layout, 0, 1,
                             &ctx->set, 0, NULL);
 
-    vkCmdDispatch(t_cmd_buffer, ctx->sizes[0], ctx->sizes[1], ctx->sizes[2]);
+    vkCmdDispatch(cmd, ctx->sizes[0], ctx->sizes[1], ctx->sizes[2]);
 
-    qoEndCommandBuffer(t_cmd_buffer);
-    qoQueueSubmit(t_queue, 1, &t_cmd_buffer, VK_NULL_HANDLE);
+    qoEndCommandBuffer(cmd);
+    qoQueueSubmit(t_queue, 1, &cmd, VK_NULL_HANDLE);
     qoQueueWaitIdle(t_queue);
-
-    vkResetCommandBuffer(t_cmd_buffer, 0);
-    qoBeginCommandBuffer(t_cmd_buffer);
 }
 
 static void

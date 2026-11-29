@@ -273,10 +273,10 @@ test_view_count(VkBuffer position_buffer, VkBuffer color_buffer,
         .attachmentCount = 1,
         .pAttachments = &image_view);
 
-    vkResetCommandBuffer(t_cmd_buffer, 0);
-    qoBeginCommandBuffer(t_cmd_buffer);
+    VkCommandBuffer cmd = qoAllocateCommandBuffer(t_device, t_cmd_pool);
+    qoBeginCommandBuffer(cmd);
 
-    vkCmdBeginRenderPass(t_cmd_buffer,
+    vkCmdBeginRenderPass(cmd,
         &(VkRenderPassBeginInfo) {
             .sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
             .renderPass = pass,
@@ -286,24 +286,24 @@ test_view_count(VkBuffer position_buffer, VkBuffer color_buffer,
             .pClearValues = &(VkClearValue) { .color = { .float32 = {0.0, 0.0, 0.0, 1.0} } },
         }, VK_SUBPASS_CONTENTS_INLINE);
 
-    vkCmdBindPipeline(t_cmd_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
 
-    vkCmdBindVertexBuffers(t_cmd_buffer, 0, 2,
+    vkCmdBindVertexBuffers(cmd, 0, 2,
         (VkBuffer[]) { position_buffer, color_buffer },
         (VkDeviceSize[]) { 0, 0 });
 
-    vkCmdBindDescriptorSets(t_cmd_buffer,
+    vkCmdBindDescriptorSets(cmd,
         VK_PIPELINE_BIND_POINT_GRAPHICS,
         layout, 0, 1,
         &set, 0, NULL);
 
-    vkCmdDraw(t_cmd_buffer, vertex_count, 1, 0, 0);
-    vkCmdEndRenderPass(t_cmd_buffer);
+    vkCmdDraw(cmd, vertex_count, 1, 0, 0);
+    vkCmdEndRenderPass(cmd);
 
-    qoEndCommandBuffer(t_cmd_buffer);
+    qoEndCommandBuffer(cmd);
 
     for (unsigned run = 0; run < run_count; run++) {
-        qoQueueSubmit(t_queue, 1, &t_cmd_buffer, VK_NULL_HANDLE);
+        qoQueueSubmit(t_queue, 1, &cmd, VK_NULL_HANDLE);
         qoQueueWaitIdle(t_queue);
     }
 
