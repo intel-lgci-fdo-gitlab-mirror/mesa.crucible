@@ -39,7 +39,8 @@ struct test_context {
 struct buffer_layout {
     uint32_t atomic;
     uint32_t order[NUM_HASH_ITERATIONS];
-    uint32_t data[LOCAL_WORKGROUP_SIZE][2];
+    /* 256 is the Vulkan spec upper bound for minStorageBufferOffsetAlignment. */
+    _Alignas(256) uint32_t data[LOCAL_WORKGROUP_SIZE][2];
 };
 
 static void
