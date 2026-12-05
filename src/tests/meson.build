@@ -119,6 +119,7 @@ test_sources_with_glsl = [
   'func/shader/constants.c',
   'func/shader/fragcoord.c',
   'func/shader/pack_unpack.c',
+  'func/shader/primitive-id.c',
   'func/shader/shaderInt8Int16-shift.c',
   'func/shader/shaderInt8-misc.c',
   'func/shader_ballot/ext_shader_ballot.c',
