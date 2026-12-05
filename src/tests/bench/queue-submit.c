@@ -42,13 +42,13 @@ gettime_ns()
 static void
 test_queue_submit_variable(unsigned buffer_count, VkBuffer *buffers)
 {
-    /* It's fine to re-begin a command buffer */
-    qoBeginCommandBuffer(t_cmd_buffer,
+    VkCommandBuffer cmd = qoAllocateCommandBuffer(t_device, t_cmd_pool);
+    qoBeginCommandBuffer(cmd,
                          .flags = VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT);
 
     for (unsigned i = 0; i < buffer_count; i++) {
         if (i > 0) {
-            vkCmdCopyBuffer(t_cmd_buffer, buffers[0], buffers[i], 1,
+            vkCmdCopyBuffer(cmd, buffers[0], buffers[i], 1,
                 &(VkBufferCopy) {
                     .srcOffset = 0,
                     .dstOffset = 0,
@@ -57,10 +57,10 @@ test_queue_submit_variable(unsigned buffer_count, VkBuffer *buffers)
         }
     }
 
-    qoEndCommandBuffer(t_cmd_buffer);
+    qoEndCommandBuffer(cmd);
 
     /* Warm up the kernel driver */
-    qoQueueSubmit(t_queue, 1, &t_cmd_buffer, VK_NULL_HANDLE);
+    qoQueueSubmit(t_queue, 1, &cmd, VK_NULL_HANDLE);
     qoQueueWaitIdle(t_queue);
 
     /* We do all NUM_EXECS submissions in one go so that we get the inner
@@ -68,7 +68,7 @@ test_queue_submit_variable(unsigned buffer_count, VkBuffer *buffers)
      */
     VkCommandBuffer cmd_buffers[NUM_EXECS];
     for (unsigned i = 0; i < NUM_EXECS; i++)
-        cmd_buffers[i] = t_cmd_buffer;
+        cmd_buffers[i] = cmd;
 
     uint64_t start = gettime_ns();
 
